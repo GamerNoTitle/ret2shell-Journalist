@@ -1,46 +1,18 @@
 """A1CTF-Journalist compatible command vocabulary."""
 
-import logging
-
-from ret2platform import PlatformError, solve_counts
-
-HELP_MSG = """Ret2Shell 战地记者
-!!help / !!h：帮助
-!!rank / !!r [N 或 start:end]：排行榜（默认前10，最多50）
-!!challenge / !!c all 或 关键词：题目当前分数与公开榜解出队数
-!!team / !!t 队伍名称：队伍分数和解题详情
-!!about：关于
-也支持全角前缀 ！！"""
-MEDALS = {1: "🥇", 2: "🥈", 3: "🥉"}
+from context.constant import ABOUT_MSG, HELP_MSG, RANK_MAPPING
+from ret2platform.client import solve_counts
 
 
-class Router:
+class CommandHandlers:
     def __init__(self, platform):
         self.platform = platform
 
-    async def feed(self, text, context=None):
-        text = text.strip()
-        if not text.startswith(("!!", "！！")):
-            return None
-        parts = text[2:].split(maxsplit=1)
-        if not parts:
-            return None
-        command, params = parts[0].lower(), parts[1].strip() if len(parts) > 1 else ""
-        if command in {"h", "help"}:
-            return HELP_MSG
-        if command == "about":
-            return "Ret2Shell-Journalist：基于 NapCat / OneBot v11 的 ret2shell 比赛战地记者。\n设计参考 GamerNoTitle/A1CTF-Journalist。"
-        try:
-            if command in {"r", "rank"}:
-                return await self.rank(params)
-            if command in {"c", "challenge"}:
-                return await self.challenge(params)
-            if command in {"t", "team"}:
-                return await self.team(params)
-        except PlatformError as exc:
-            logging.warning("Command platform request failed: %s", exc)
-            return "平台数据暂不可用，请稍后再试（或联系管理员检查权限/认证）。"
-        return None
+    def help(self, params):
+        return HELP_MSG
+
+    def about(self, params):
+        return ABOUT_MSG
 
     def timestamp(self, key):
         return "\n上次更新时间：" + self.platform.updated[key].strftime(
@@ -65,7 +37,7 @@ class Router:
         return (
             f"排行榜第 {start}–{min(end, len(teams))} 名：\n"
             + "\n".join(
-                f"{MEDALS.get(i, str(i))} {t.name} - {t.score:g} pts"
+                f"{RANK_MAPPING.get(i, str(i))} {t.name} - {t.score:g} pts"
                 for i, t in enumerate(rows, start)
             )
             + self.timestamp("scoreboard")

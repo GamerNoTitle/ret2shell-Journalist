@@ -8,3 +8,5 @@ data/
 logs/
 # Local verification only; intentionally excluded from commits.
 tests/
+# Personal API reference; not part of this project.
+docs/

@@ -10,12 +10,10 @@ import asyncio
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
+from .exception import NapcatError
+
 if TYPE_CHECKING:
     from fastapi import WebSocket
-
-
-class NapcatError(RuntimeError):
-    """No connection, failed send, timeout, disconnect, or unsuccessful ACK."""
 
 
 class NapcatClient:

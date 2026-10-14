@@ -5,12 +5,13 @@ from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 
-from config import Settings
+from context.config import Settings
 from napcat import NapcatClient, NapcatError
-from reporter import Reporter
-from ret2platform import PlatformClient
+from ret2platform.client import PlatformClient
 from router import Router
 from storage import NoticeStorage
+from utils.logger import configure_logging
+from utils.reporter import Reporter
 
 
 def message_text(message):
@@ -147,9 +148,7 @@ APPLICATION = create_app()
 def main():
     import uvicorn
 
-    logging.basicConfig(
-        level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s"
-    )
+    configure_logging()
     settings = Settings.from_env()
     uvicorn.run(
         create_app(settings), host=settings.host, port=settings.port, ws="websockets"

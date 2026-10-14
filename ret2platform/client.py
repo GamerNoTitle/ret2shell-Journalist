@@ -1,4 +1,4 @@
-"""Read-only ret2shell REST adapter (the API returns bare objects/tuples)."""
+"""Read-only ret2shell REST adapter."""
 
 import asyncio
 import time
@@ -6,56 +6,10 @@ from collections import Counter
 from datetime import datetime
 
 import httpx
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import ValidationError
 
-
-class PlatformError(Exception):
-    def __init__(self, message, status=None, retry_after=0):
-        super().__init__(message)
-        self.status = status
-        self.retry_after = retry_after
-
-
-class History(BaseModel):
-    score: float
-    changed_at: int
-    challenge_id: int | None = None
-    blood_state: int | None = None
-
-
-class Team(BaseModel):
-    id: int
-    name: str
-    score: float
-    history: list[History] = Field(default_factory=list)
-
-
-class Tag(BaseModel):
-    name: str
-    primary: bool = False
-
-
-class Challenge(BaseModel):
-    id: int
-    name: str
-    score: float
-    updated_at: int = 0
-    tag: list[Tag] = Field(default_factory=list)
-
-    @property
-    def category(self):
-        return (
-            "/".join(t.name for t in self.tag if t.primary)
-            or "/".join(t.name for t in self.tag)
-            or "未分类"
-        )
-
-
-class Notification(BaseModel):
-    id: int
-    title: str
-    content: str
-    published_at: int
+from .exception import PlatformError
+from .models import Challenge, Notification, Team
 
 
 class PlatformClient:

@@ -1,0 +1,43 @@
+from pydantic import BaseModel, Field
+
+
+class History(BaseModel):
+    score: float
+    changed_at: int
+    challenge_id: int | None = None
+    blood_state: int | None = None
+
+
+class Team(BaseModel):
+    id: int
+    name: str
+    score: float
+    history: list[History] = Field(default_factory=list)
+
+
+class Tag(BaseModel):
+    name: str
+    primary: bool = False
+
+
+class Challenge(BaseModel):
+    id: int
+    name: str
+    score: float
+    updated_at: int = 0
+    tag: list[Tag] = Field(default_factory=list)
+
+    @property
+    def category(self):
+        return (
+            "/".join(t.name for t in self.tag if t.primary)
+            or "/".join(t.name for t in self.tag)
+            or "未分类"
+        )
+
+
+class Notification(BaseModel):
+    id: int
+    title: str
+    content: str
+    published_at: int
