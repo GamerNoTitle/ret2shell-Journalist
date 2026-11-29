@@ -56,8 +56,14 @@ class PlatformClient:
                     delay = max(0, float(retry))
                 except ValueError:
                     delay = 0
+                # ret2shell puts a short plain-text reason in the body, e.g.
+                # "game has not started" vs "permission denied".
+                reason = " ".join(response.text.split())[:200]
                 raise PlatformError(
-                    f"平台返回 HTTP {response.status_code}", response.status_code, delay
+                    f"平台返回 HTTP {response.status_code}"
+                    + (f"：{reason}" if reason else ""),
+                    response.status_code,
+                    delay,
                 )
             try:
                 return response.json()
