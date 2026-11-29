@@ -12,7 +12,12 @@ class Team(BaseModel):
     id: int
     name: str
     score: float
+    tag: str | None = None
     history: list[History] = Field(default_factory=list)
+
+    @property
+    def label(self):
+        return f"{self.name} #{self.tag}" if self.tag else self.name
 
 
 class Tag(BaseModel):

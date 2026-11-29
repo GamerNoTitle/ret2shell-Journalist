@@ -37,7 +37,7 @@ class CommandHandlers:
         return (
             f"排行榜第 {start}–{min(end, len(teams))} 名：\n"
             + "\n".join(
-                f"{RANK_MAPPING.get(i, str(i))} {t.name} - {t.score:g} pts"
+                f"{RANK_MAPPING.get(i, str(i))} {t.label} - {t.score:g} pts"
                 for i, t in enumerate(rows, start)
             )
             + self.timestamp("scoreboard")
@@ -69,24 +69,37 @@ class CommandHandlers:
 
     async def team(self, params):
         if not params:
-            return "请提供完整队伍名，例如 !!team Team A。"
+            return "请提供完整队伍名，例如 !!team Team A；重名时用 !!team Team A#tag 指定。"
         teams = await self.platform.fetch_scoreboard()
-        team = next((t for t in teams if t.name.casefold() == params.casefold()), None)
-        if not team:
+        name, _, tag = params.partition("#")
+        name, tag = name.strip().casefold(), tag.strip().lstrip("#").casefold()
+        matches = [
+            t
+            for t in teams
+            if t.name.casefold() == name
+            and (not tag or (t.tag or "").casefold() == tag)
+        ]
+        if not matches:
             return f"未找到队伍「{params}」。"
+        if len(matches) > 1:
+            # ret2shell allows duplicate team names; the tag disambiguates them.
+            return "找到多个同名队伍，请用 名称#tag 指定：\n" + "\n".join(
+                f"- {t.label} ({t.score:g} pts)" for t in matches[:10]
+            )
+        team = matches[0]
         solves = await self.platform.fetch_team_solves(team.id)
         challenges = {c.id: c for c in await self.platform.fetch_challenges()}
         rows = []
         for solve in solves[:50]:
             c = challenges.get(solve["challenge_id"])
-            name = solve.get("challenge_name") or (
+            challenge_name = solve.get("challenge_name") or (
                 c.name if c else str(solve["challenge_id"])
             )
             rows.append(
-                f"- [{c.category if c else '未知类别'}] {name} ({solve.get('score', '?')} pts，当前题分)"
+                f"- [{c.category if c else '未知类别'}] {challenge_name} ({solve.get('score', '?')} pts，当前题分)"
             )
         return (
-            f"队伍 {team.name} 当前得分：{team.score:g} pts\n解题情况：\n"
+            f"队伍 {team.label} 当前得分：{team.score:g} pts\n解题情况：\n"
             + ("\n".join(rows) or "暂无解题")
             + ("\n仅显示前50条。" if len(solves) > 50 else "")
         )
