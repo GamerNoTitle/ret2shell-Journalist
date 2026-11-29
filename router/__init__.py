@@ -52,5 +52,5 @@ class Router:
         except PlatformError as exc:
             logging.warning("Command platform request failed: %s", exc)
             if exc.not_started:
-                return "比赛还未开始，请稍安勿躁！"
+                return "比赛还未开始，请稍安勿躁"
             return "平台数据暂不可用，请稍后再试（或联系管理员检查权限/认证）。"
