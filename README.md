@@ -70,7 +70,7 @@ uv run main.py
 | `!!help` / `!!h` | 查看帮助 |
 | `!!rank` / `!!r` | 默认前10名；`!!r 20` 前20；`!!r 5:15` 第5至15名；一次最多50名 |
 | `!!challenge` / `!!c` | `!!c all` 全部题目；`!!c web` 按名称不区分大小写包含匹配；最多显示50题 |
-| `!!team` / `!!t` | 完整队伍名（不区分大小写），支持空格；平台允许重名，用 `名称#tag` 指定，如 `!!team 哈哈#招新组` |
+| `!!team` / `!!t` | 完整队伍名（不区分大小写），支持空格；平台允许重名，用界面上的 `名称#ID` 指定，如 `!!team 哈哈#00000a` |
 | `!!about` | 项目简介 |
 
 仅处理 `TARGET_GROUPS` 中的群消息；私聊、机器人自己的消息、非指令不会回应。回复引用原消息并 @ 提问者。
@@ -95,7 +95,7 @@ docker run -d --name ret2shell-journalist \
 - `GET /api/game/{id}/team?min_state=3&order=score&asc=false&page=1&page_size=100`：`[teams,totalItems]`；队伍 `history[].blood_state` 为1/2/3时生成血播报。
 - `GET /api/game/{id}/challenge`：无分页参数时全量返回 `[challenges,1]`，第二项是占位值。
 - `GET /api/game/{id}/team/{team_id}/solve`：队伍已解题列表，返回的 `score` 是题目当前分数，不是历史获得分数。
-- 排行榜队伍带可选 `tag`（平台界面里队伍名后面的标签），用于区分重名队伍；未设置时为 `null`。
+- 平台界面队伍名后的 `#00000a` 是队伍在本场比赛的 ID，按小写十六进制、6 位补零显示；重名队伍靠它区分。
 
 公告按 ID 去重，血按队伍/题目/血类型去重，各源分别建立初始基线。后续新增群只接收新增事件，不自动补发历史。第一次启动时即使 `REPLAY_HISTORY=false` 也会存已有事件；之后把开关改为 true 不会重播这些已见事件。
 

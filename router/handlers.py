@@ -69,21 +69,29 @@ class CommandHandlers:
 
     async def team(self, params):
         if not params:
-            return "请提供完整队伍名，例如 !!team Team A；重名时用 !!team Team A#tag 指定。"
+            return (
+                "请提供完整队伍名，例如 !!team Team A；重名时用 !!team 名称#00000a 指定"
+            )
         teams = await self.platform.fetch_scoreboard()
-        name, _, tag = params.partition("#")
-        name, tag = name.strip().casefold(), tag.strip().lstrip("#").casefold()
+        name, sep, raw_id = params.partition("#")
+        name = name.strip().casefold()
+        team_id = None
+        if sep:
+            try:
+                team_id = int(raw_id.strip().lower().removeprefix("0x"), 16)
+            except ValueError:
+                return "队伍 ID 需为十六进制，例如 !!team 名称#00000a"
         matches = [
             t
             for t in teams
-            if t.name.casefold() == name
-            and (not tag or (t.tag or "").casefold() == tag)
+            if (not name or t.name.casefold() == name)
+            and (team_id is None or t.id == team_id)
         ]
         if not matches:
-            return f"未找到队伍「{params}」。"
+            return f"未找到队伍「{params}」"
         if len(matches) > 1:
-            # ret2shell allows duplicate team names; the tag disambiguates them.
-            return "找到多个同名队伍，请用 名称#tag 指定：\n" + "\n".join(
+            # ret2shell allows duplicate team names; the hex id disambiguates them.
+            return "找到多个同名队伍，请用 名称#ID 指定：\n" + "\n".join(
                 f"- {t.label} ({t.score:g} pts)" for t in matches[:10]
             )
         team = matches[0]

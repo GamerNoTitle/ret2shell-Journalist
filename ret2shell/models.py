@@ -17,7 +17,8 @@ class Team(BaseModel):
 
     @property
     def label(self):
-        return f"{self.name} #{self.tag}" if self.tag else self.name
+        # ret2shell renders team ids as zero-padded lowercase hex, e.g. #00000a.
+        return f"{self.name} #{self.id:06x}"
 
 
 class Tag(BaseModel):
