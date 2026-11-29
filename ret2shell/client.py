@@ -64,6 +64,7 @@ class PlatformClient:
                     + (f"：{reason}" if reason else ""),
                     response.status_code,
                     delay,
+                    reason,
                 )
             try:
                 return response.json()
