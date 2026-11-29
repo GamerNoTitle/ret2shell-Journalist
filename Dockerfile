@@ -4,7 +4,7 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev
 COPY app.py main.py ./
 COPY context ./context
-COPY ret2platform ./ret2platform
+COPY ret2shell ./ret2shell
 COPY napcat ./napcat
 COPY router ./router
 COPY storage ./storage

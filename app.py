@@ -7,7 +7,7 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 
 from context.config import Settings
 from napcat import NapcatClient, NapcatError
-from ret2platform.client import PlatformClient
+from ret2shell.client import PlatformClient
 from router import Router
 from storage import NoticeStorage
 from utils.logger import configure_logging

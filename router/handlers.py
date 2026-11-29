@@ -1,7 +1,7 @@
 """A1CTF-Journalist compatible command vocabulary."""
 
 from context.constant import ABOUT_MSG, HELP_MSG, RANK_MAPPING
-from ret2platform.client import solve_counts
+from ret2shell.client import solve_counts
 
 
 class CommandHandlers:

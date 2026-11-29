@@ -3,7 +3,7 @@
 import inspect
 import logging
 
-from ret2platform.exception import PlatformError
+from ret2shell.exception import PlatformError
 
 from .handlers import CommandHandlers
 

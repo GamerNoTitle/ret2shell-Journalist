@@ -4,7 +4,7 @@ import random
 from datetime import datetime
 
 from napcat import NapcatError
-from ret2platform import PlatformError
+from ret2shell import PlatformError
 
 
 def timestamp(seconds):

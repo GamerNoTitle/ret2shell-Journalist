@@ -106,7 +106,7 @@ docker run -d --name ret2shell-journalist \
 
 ```bash
 uv run ruff check .
-uv run python -m compileall -q app.py main.py context ret2platform napcat router storage utils
+uv run python -m compileall -q app.py main.py context ret2shell napcat router storage utils
 # 本地测试目录按要求不纳入 Git commit
 uv run pytest -q
 ```
