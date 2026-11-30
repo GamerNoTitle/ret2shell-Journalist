@@ -27,6 +27,7 @@ class Settings:
     state_file: Path = Path("data/notices.sqlite3")
     replay_history: bool = False
     flag: str = ""
+    leet_key: str = ""
     match_groups: tuple[int, ...] = ()
     operator_groups: tuple[int, ...] = ()
 
@@ -97,6 +98,7 @@ class Settings:
             replay_history=os.getenv("REPLAY_HISTORY", "false").lower()
             in {"1", "true", "yes"},
             flag=os.getenv("FLAG", ""),
+            leet_key=os.getenv("LEET_KEY", ""),
             match_groups=match_groups,
             operator_groups=operator_groups,
         )

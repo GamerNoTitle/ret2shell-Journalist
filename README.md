@@ -43,7 +43,8 @@ uv run main.py
 | `TARGET_GROUPS` | 监听群号，逗号分隔或 JSON 数组；留空则取 `MATCH_GROUP + OPERATOR_GROUP` | 由后两者推导 |
 | `MATCH_GROUP` | 选手群，`!!bind` 仅在这些人群生效 | — |
 | `OPERATOR_GROUP` | 主办方群，`!!query` 仅在此群生效 | — |
-| `FLAG` | 绑定成功后私聊发送的 flag | — |
+| `FLAG` | 绑定成功后返回的 flag 模板，如 `flag{xxxxxxxx}` | — |
+| `LEET_KEY` | 与题目一致的 LEET 密钥；flag 正文按平台用户 ID 编码 | — |
 | `NAPCAT_TOKEN` | NapCat WebSocket 客户端 token，强烈建议设置 | 空（不校验） |
 | `HOST` / `PORT` | 监听地址/端口 | `127.0.0.1` / `8000` |
 | `POLL_INTERVAL` | 轮询间隔秒，最少5秒，失败最长退避约5分钟 | `30` |
@@ -87,7 +88,8 @@ uv run main.py
 - **身份识别码**来自平台：点击右上角头像 → Identity Code，得到十六进制串（如 `1a2b3c`）。服务端用 `GET {API}/account/query?code=<十进制>` 兑换用户信息；该码一次性有效，兑换后即失效。
 - **学号规则**：`31` 或 `32` + 年份 `21`–`26` + 六位数字（`000001`–`020000`），例如 `3124004333`。
 - 校验通过后写入 SQLite：学号唯一、QQ 唯一、平台账号唯一，任一冲突都会拒绝。
-- **flag 直接在群里返回**：`@某人 绑定成功，请查收你的奖品：flag{...}`；每个人的 flag 不同，不需要私聊。同时向 `MATCH_GROUP` 与 `OPERATOR_GROUP` 推送一条不含 flag 的绑定通知。
+- **flag 直接在群里返回**：`@某人 绑定成功，请查收你的奖品：flag{...}`；同时向 `MATCH_GROUP` 与 `OPERATOR_GROUP` 推送一条不含 flag 的绑定通知。
+- **flag 正文做 LEET 编码**：配置 `LEET_KEY` 后，把 `FLAG` 模板 `flag{...}` 的正文按平台用户 ID 编码（与 `Challenge-DNSMaster` 的 `leet_encode` 完全同一套 XTEA 加变体表），因此每个人的 flag 都不同且可复算；未配置 `LEET_KEY` 时原样返回模板。
 - `!!query` 只允许在 `OPERATOR_GROUP` 使用，按学号 / QQ / 平台账号 / 昵称模糊匹配，输出格式：
 
 ```text

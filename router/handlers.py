@@ -7,6 +7,7 @@ from datetime import datetime
 from context.constant import ABOUT_MSG, HELP_MSG, RANK_MAPPING
 from ret2shell.client import solve_counts
 from ret2shell.exception import PlatformError
+from utils.leet import encode_flag
 
 STUDENT_ID = re.compile(r"3[12]2[1-6][0-9]{6}")
 STUDENT_MAX = 20000
@@ -197,7 +198,7 @@ class CommandHandlers:
         flag = settings.flag if settings else ""
         if not flag:
             return "绑定成功，但未配置 FLAG"
-        return f"绑定成功，请查收你的奖品：{flag}"
+        return f"绑定成功，请查收你的奖品：{encode_flag(flag, settings.leet_key, platform_id)}"
 
     async def query(self, params, context):
         settings, store = self.settings, self.store
