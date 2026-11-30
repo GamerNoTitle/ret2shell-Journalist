@@ -9,8 +9,8 @@ from ret2shell.client import solve_counts
 from ret2shell.exception import PlatformError
 from utils.leet import encode_flag
 
-# Undergraduates: 31/32 + year 21-26 + six digits; graduates: 211 + year + five.
-# Both are ten digits, and the trailing sequence stays within 1..20000.
+# Undergraduates: 31/32 + year 21-26 + six digits (1..20000); graduates:
+# 211 + year 21-26 + five digits, both ten digits long.
 UNDERGRAD_ID = re.compile(r"3[12]2[1-6][0-9]{6}")
 GRADUATE_ID = re.compile(r"2112[1-6][0-9]{5}")
 STUDENT_MAX = 20000
@@ -20,9 +20,7 @@ def valid_student_id(value):
     """Undergraduate 3124004333 or graduate 2112400433; anything else is rejected."""
     if UNDERGRAD_ID.fullmatch(value):
         return 1 <= int(value[4:]) <= STUDENT_MAX
-    if GRADUATE_ID.fullmatch(value):
-        return 1 <= int(value[5:]) <= STUDENT_MAX
-    return False
+    return bool(GRADUATE_ID.fullmatch(value))
 
 
 def stamp(seconds):
