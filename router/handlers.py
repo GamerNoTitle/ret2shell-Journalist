@@ -99,7 +99,6 @@ class CommandHandlers:
                 for c in matches[:50]
             )
             + ("\n仅显示前50题，请用关键词筛选。" if len(matches) > 50 else "")
-            + "\n解出队数基于公开排行榜，不含隐藏/封禁队伍。"
             + self.timestamp("challenges")
         )
 
@@ -140,7 +139,7 @@ class CommandHandlers:
                 c.name if c else str(solve["challenge_id"])
             )
             rows.append(
-                f"- [{c.category if c else '未知类别'}] {challenge_name} ({solve.get('score', '?')} pts，当前题分)"
+                f"- [{c.category if c else '未知类别'}] {challenge_name} ({solve.get('score', '?')} pts)"
             )
         return (
             f"队伍 {team.label} 当前得分：{team.score:g} pts\n解题情况：\n"
