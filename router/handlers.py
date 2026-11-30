@@ -5,7 +5,6 @@ import time
 from datetime import datetime
 
 from context.constant import ABOUT_MSG, HELP_MSG, RANK_MAPPING
-from napcat import NapcatError
 from ret2shell.client import solve_counts
 from ret2shell.exception import PlatformError
 
@@ -16,6 +15,10 @@ STUDENT_MAX = 20000
 def valid_student_id(value):
     """31/32 + enrolment year 21-26 + six digits in 000001..020000."""
     return bool(STUDENT_ID.fullmatch(value)) and 1 <= int(value[4:]) <= STUDENT_MAX
+
+
+def stamp(seconds):
+    return datetime.fromtimestamp(seconds).astimezone().strftime("%Y-%m-%d %H:%M:%S")
 
 
 def now():
@@ -193,21 +196,8 @@ class CommandHandlers:
 
         flag = settings.flag if settings else ""
         if not flag:
-            return f"绑定成功，学号 {student}，但未配置 FLAG"
-        if await self._send_flag(qq, flag):
-            return f"绑定成功，学号 {student}，flag 已私聊发送"
-        return (
-            f"绑定成功，学号 {student}，私聊发送失败，请添加 bot 好友后再发一次 !!bind"
-        )
-
-    async def _send_flag(self, qq, flag):
-        if self.napcat is None:
-            return False
-        try:
-            await self.napcat.send_private_msg(qq, flag)
-        except NapcatError:
-            return False
-        return True
+            return "绑定成功，但未配置 FLAG"
+        return f"绑定成功，请查收你的奖品：{flag}"
 
     async def query(self, params, context):
         settings, store = self.settings, self.store
@@ -223,7 +213,15 @@ class CommandHandlers:
         rows = store.search_bindings(keyword, 10)
         if not rows:
             return f"未找到匹配「{keyword}」的绑定"
-        return "绑定查询：\n" + "\n".join(
-            f"学号：{student}｜QQ：{qq}｜平台：{account or '-'}（{nickname or '-'}）"
-            for student, qq, _pid, account, nickname, _at in rows
-        )
+        blocks = [
+            "\n".join(
+                (
+                    f"学号：{student}",
+                    f"QQ 号：{qq}",
+                    f"平台账号：{account}#{platform_id:06X}",
+                    f"绑定时间：{stamp(bound_at)}",
+                )
+            )
+            for student, qq, platform_id, account, _nickname, bound_at in rows
+        ]
+        return f"查询结果：{keyword}\n\n" + "\n\n".join(blocks)
