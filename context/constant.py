@@ -1,4 +1,5 @@
-HELP_MSG = """===== Ret2Shell 战地记者 =====
+HELP_MSG = """
+===== Ret2Shell 战地记者 =====
 !!help / !!h：帮助
 !!rank / !!r [N 或 start:end]：排行榜（默认前10，最多50）
 !!challenge / !!c all 或 关键词：题目当前分数与公开榜解出队数
