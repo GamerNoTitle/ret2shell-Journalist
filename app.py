@@ -40,7 +40,7 @@ def create_app(settings=None):
         napcat = NapcatClient()
         app.state.settings = cfg
         app.state.napcat = napcat
-        app.state.router = Router(platform)
+        app.state.router = Router(platform, napcat, store, cfg)
         reporter = Reporter(platform, napcat, store, cfg)
         task = asyncio.create_task(reporter.run())
         try:
@@ -78,7 +78,12 @@ def create_app(settings=None):
         async def respond(data):
             try:
                 result = await application.state.router.feed(
-                    message_text(data.get("message"))
+                    message_text(data.get("message")),
+                    {
+                        "group_id": data["group_id"],
+                        "user_id": data["user_id"],
+                        "message_id": data["message_id"],
+                    },
                 )
                 if result:
                     await client.send_group_msg(

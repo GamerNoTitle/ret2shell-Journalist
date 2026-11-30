@@ -40,7 +40,10 @@ uv run main.py
 | `PLATFORM_LISTENING_GAME_ID` | 比赛数字 ID，必填 | — |
 | `PLATFORM_USERNAME` / `PLATFORM_PASSWORD` | Basic 认证的账号/密码 | — |
 | `PLATFORM_TOKEN` | 用户 Bearer token，可代替账号/密码 | — |
-| `TARGET_GROUPS` | 群号，逗号分隔或 JSON 数组，必填 | — |
+| `TARGET_GROUPS` | 监听群号，逗号分隔或 JSON 数组；留空则取 `MATCH_GROUP + OPERATOR_GROUP` | 由后两者推导 |
+| `MATCH_GROUP` | 选手群，`!!bind` 仅在这些人群生效 | — |
+| `OPERATOR_GROUP` | 主办方群，`!!query` 仅在此群生效 | — |
+| `FLAG` | 绑定成功后私聊发送的 flag | — |
 | `NAPCAT_TOKEN` | NapCat WebSocket 客户端 token，强烈建议设置 | 空（不校验） |
 | `HOST` / `PORT` | 监听地址/端口 | `127.0.0.1` / `8000` |
 | `POLL_INTERVAL` | 轮询间隔秒，最少5秒，失败最长退避约5分钟 | `30` |
@@ -71,9 +74,21 @@ uv run main.py
 | `!!rank` / `!!r` | 默认前10名；`!!r 20` 前20；`!!r 5:15` 第5至15名；一次最多50名 |
 | `!!challenge` / `!!c` | `!!c all` 全部题目；`!!c web` 按名称不区分大小写包含匹配；最多显示50题 |
 | `!!team` / `!!t` | 完整队伍名（不区分大小写），支持空格；平台允许重名，用界面上的 `名称#ID` 指定，如 `!!team 哈哈#00000a` |
+| `!!bind` / `!!b` | `!!bind <身份识别码> <学号>`：绑定学生身份，flag 私聊发放 |
+| `!!query` / `!!q` | `!!query <学号 / QQ / 账号 / 昵称>`：查询绑定，仅主办方群 |
 | `!!about` | 项目简介 |
 
 仅处理 `TARGET_GROUPS` 中的群消息；私聊、机器人自己的消息、非指令不会回应。回复引用原消息并 @ 提问者。
+
+## 身份绑定与 flag
+
+`!!bind <身份识别码> <学号>` 把「学号 + QQ 号 + 平台账号」三者绑定：
+
+- **身份识别码**来自平台：点击右上角头像 → Identity Code，得到十六进制串（如 `1a2b3c`）。服务端用 `GET {API}/account/query?code=<十进制>` 兑换用户信息；该码一次性有效，兑换后即失效。
+- **学号规则**：`31` 或 `32` + 年份 `21`–`26` + 六位数字（`000001`–`020000`），例如 `3124004333`。
+- 校验通过后写入 SQLite：学号唯一、QQ 唯一、平台账号唯一，任一冲突都会拒绝。
+- **flag 只私聊发给绑定人**，不进入群消息；只向 `MATCH_GROUP` 与 `OPERATOR_GROUP` 推送一条不含 flag 的绑定通知。私聊失败（Bot 不在好友列表）时提示重新绑定。
+- `!!query` 只允许在 `OPERATOR_GROUP` 使用，按学号 / QQ / 平台账号 / 昵称模糊匹配，返回学号、QQ 与平台账号。
 
 ## Docker
 

@@ -14,6 +14,13 @@ class NoticeStorage:
             CREATE TABLE IF NOT EXISTS events(scope TEXT, key TEXT, text TEXT, PRIMARY KEY(scope,key));
             CREATE TABLE IF NOT EXISTS deliveries(scope TEXT, key TEXT, group_id INTEGER, sent INTEGER DEFAULT 0,
                 PRIMARY KEY(scope,key,group_id));
+            CREATE TABLE IF NOT EXISTS bindings(
+                student TEXT PRIMARY KEY,
+                qq INTEGER NOT NULL UNIQUE,
+                platform_id INTEGER NOT NULL UNIQUE,
+                account TEXT,
+                nickname TEXT,
+                bound_at INTEGER NOT NULL);
         """)
         self.db.commit()
         # Bearer tokens are secrets; the DB must not be world-readable.
@@ -71,6 +78,54 @@ class NoticeStorage:
             self.db.execute(
                 "UPDATE deliveries SET sent=1 WHERE scope=? AND key=? AND group_id=?",
                 (self.scope, key, group),
+            )
+
+    # --- identity bindings: student id + QQ + platform account -------------
+
+    def binding(self, student):
+        return self.db.execute(
+            "SELECT student,qq,platform_id,account,nickname,bound_at FROM bindings WHERE student=?",
+            (student,),
+        ).fetchone()
+
+    def binding_by_qq(self, qq):
+        return self.db.execute(
+            "SELECT student,qq,platform_id,account,nickname,bound_at FROM bindings WHERE qq=?",
+            (qq,),
+        ).fetchone()
+
+    def binding_by_platform(self, platform_id):
+        return self.db.execute(
+            "SELECT student,qq,platform_id,account,nickname,bound_at FROM bindings WHERE platform_id=?",
+            (platform_id,),
+        ).fetchone()
+
+    def save_binding(self, student, qq, platform_id, account, nickname, bound_at):
+        with self.db:
+            self.db.execute(
+                "INSERT INTO bindings VALUES (?,?,?,?,?,?)",
+                (student, qq, platform_id, account, nickname, bound_at),
+            )
+
+    def search_bindings(self, keyword, limit=10):
+        like = f"%{keyword}%"
+        return self.db.execute(
+            """SELECT student,qq,platform_id,account,nickname,bound_at FROM bindings
+            WHERE student LIKE ? OR CAST(qq AS TEXT) LIKE ?
+               OR account LIKE ? OR nickname LIKE ?
+            ORDER BY bound_at DESC LIMIT ?""",
+            (like, like, like, like, limit),
+        ).fetchall()
+
+    def enqueue(self, key, text, groups):
+        """Record an always-new notification and its per-group deliveries."""
+        with self.db:
+            self.db.execute(
+                "INSERT OR IGNORE INTO events VALUES (?,?,?)", (self.scope, key, text)
+            )
+            self.db.executemany(
+                "INSERT OR IGNORE INTO deliveries(scope,key,group_id) VALUES (?,?,?)",
+                [(self.scope, key, group) for group in groups],
             )
 
     def close(self):

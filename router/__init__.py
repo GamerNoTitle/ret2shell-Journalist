@@ -9,20 +9,26 @@ from .handlers import CommandHandlers
 
 
 class Router:
-    def __init__(self, platform, napcat=None, *prefixes):
+    def __init__(self, platform, napcat=None, store=None, settings=None, *prefixes):
         self.platform = platform
         self.napcat = napcat
+        self.store = store
+        self.settings = settings
         self.prefixes = prefixes or ("!!", "！！")
         self.handlers = {}
-        commands = CommandHandlers(platform)
+        commands = CommandHandlers(platform, napcat, store, settings)
         for names, handler in [
             (("help", "h"), commands.help),
             (("rank", "r"), commands.rank),
             (("challenge", "c"), commands.challenge),
             (("team", "t"), commands.team),
+            (("bind", "b"), commands.bind),
+            (("query", "q"), commands.query),
             (("about",), commands.about),
         ]:
-            self.register(*names)(lambda params, context, fn=handler: fn(params))
+            self.register(*names)(
+                lambda params, context, fn=handler: fn(params, context)
+            )
 
     def register(self, *commands):
         if any(command in self.handlers for command in commands):

@@ -71,10 +71,10 @@ class NapcatClient:
             future.set_result(data)
         return True
 
-    async def send_group_msg(
-        self, group_id: int | str, message: list | str
+    async def _send(
+        self, action: str, params: dict[str, Any], message: list | str
     ) -> dict[str, Any]:
-        """Send string/segment-array content and return the full successful ACK.
+        """Send one OneBot action and return its successful ACK.
 
         Sends are serialized, but ACK waits are concurrent. The timeout starts
         after the send completes. Cancellation/timeout always removes the echo.
@@ -98,11 +98,8 @@ class NapcatClient:
                 try:
                     await websocket.send_json(
                         {
-                            "action": "send_group_msg",
-                            "params": {
-                                "group_id": group_id,
-                                "message": payload_message,
-                            },
+                            "action": action,
+                            "params": {**params, "message": payload_message},
                             "echo": echo,
                         }
                     )
@@ -120,3 +117,13 @@ class NapcatClient:
             elif not future.cancelled():
                 # Sending/cancellation can bypass awaiting a disconnect exception.
                 future.exception()
+
+    async def send_group_msg(
+        self, group_id: int | str, message: list | str
+    ) -> dict[str, Any]:
+        return await self._send("send_group_msg", {"group_id": group_id}, message)
+
+    async def send_private_msg(
+        self, user_id: int | str, message: list | str
+    ) -> dict[str, Any]:
+        return await self._send("send_private_msg", {"user_id": user_id}, message)

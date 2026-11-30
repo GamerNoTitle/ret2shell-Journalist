@@ -145,6 +145,17 @@ class PlatformClient:
             raise PlatformError("队伍解题响应结构错误")
         return data
 
+    async def resolve_identity(self, code):
+        """Trade a temporary identity code (hex, from the avatar menu) for the user."""
+        try:
+            value = int(str(code).strip(), 16)
+        except ValueError as exc:
+            raise PlatformError("身份识别码需为十六进制") from exc
+        data = await self.get("account/query", {"code": value})
+        if not isinstance(data, dict) or not isinstance(data.get("id"), int):
+            raise PlatformError("身份查询响应结构错误")
+        return data
+
 
 def solve_counts(teams):
     counts = Counter()

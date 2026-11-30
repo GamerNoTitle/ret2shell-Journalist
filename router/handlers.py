@@ -1,17 +1,38 @@
 """A1CTF-Journalist compatible command vocabulary."""
 
+import re
+import time
+from datetime import datetime
+
 from context.constant import ABOUT_MSG, HELP_MSG, RANK_MAPPING
+from napcat import NapcatError
 from ret2shell.client import solve_counts
+from ret2shell.exception import PlatformError
+
+STUDENT_ID = re.compile(r"3[12]2[1-6][0-9]{6}")
+STUDENT_MAX = 20000
+
+
+def valid_student_id(value):
+    """31/32 + enrolment year 21-26 + six digits in 000001..020000."""
+    return bool(STUDENT_ID.fullmatch(value)) and 1 <= int(value[4:]) <= STUDENT_MAX
+
+
+def now():
+    return datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S")
 
 
 class CommandHandlers:
-    def __init__(self, platform):
+    def __init__(self, platform, napcat=None, store=None, settings=None):
         self.platform = platform
+        self.napcat = napcat
+        self.store = store
+        self.settings = settings
 
-    def help(self, params):
+    def help(self, params, context):
         return HELP_MSG
 
-    def about(self, params):
+    def about(self, params, context):
         return ABOUT_MSG
 
     def timestamp(self, key):
@@ -19,7 +40,7 @@ class CommandHandlers:
             "%Y-%m-%d %H:%M:%S %Z"
         )
 
-    async def rank(self, params):
+    async def rank(self, params, context):
         try:
             if ":" in params:
                 a, b = params.split(":")
@@ -43,7 +64,7 @@ class CommandHandlers:
             + self.timestamp("scoreboard")
         )
 
-    async def challenge(self, params):
+    async def challenge(self, params, context):
         if not params:
             return "使用 !!challenge all 或 !!challenge 关键词。"
         challenges = await self.platform.fetch_challenges()
@@ -67,7 +88,7 @@ class CommandHandlers:
             + self.timestamp("challenges")
         )
 
-    async def team(self, params):
+    async def team(self, params, context):
         if not params:
             return (
                 "请提供完整队伍名，例如 !!team Team A；重名时用 !!team 名称#00000a 指定"
@@ -110,4 +131,99 @@ class CommandHandlers:
             f"队伍 {team.label} 当前得分：{team.score:g} pts\n解题情况：\n"
             + ("\n".join(rows) or "暂无解题")
             + ("\n仅显示前50条。" if len(solves) > 50 else "")
+        )
+
+    async def bind(self, params, context):
+        settings, store = self.settings, self.store
+        group, qq = context.get("group_id"), context.get("user_id")
+        if (
+            settings is not None
+            and settings.match_groups
+            and group not in settings.match_groups
+        ):
+            return "!!bind 只能在选手群使用"
+        if store is None or qq is None:
+            return "绑定功能未启用"
+        parts = params.split()
+        if len(parts) != 2:
+            return "用法：!!bind <身份识别码> <学号>"
+        code, student = parts
+        if not valid_student_id(student):
+            return (
+                "学号格式不正确：应为 31/32 + 21-26 年份 + 六位数字（000001-020000），"
+                "例如 3124004333"
+            )
+        try:
+            identity = await self.platform.resolve_identity(code)
+        except PlatformError as exc:
+            if exc.status == 404:
+                return "身份识别码无效或已被使用，请在平台重新生成"
+            raise
+        platform_id = identity["id"]
+        account = identity.get("account") or ""
+        nickname = identity.get("nickname") or ""
+
+        bound = store.binding(student)
+        by_platform = store.binding_by_platform(platform_id)
+        by_qq = store.binding_by_qq(qq)
+        if bound and (bound[1] != qq or bound[2] != platform_id):
+            return f"学号 {student} 已被其他 QQ 或平台账号绑定"
+        if by_platform and (by_platform[0] != student or by_platform[1] != qq):
+            return "该平台账号已绑定其他学号或 QQ"
+        if by_qq and by_qq[0] != student:
+            return "该 QQ 已绑定其他学号"
+
+        if not bound:
+            store.save_binding(
+                student, qq, platform_id, account, nickname, int(time.time())
+            )
+            text = (
+                f"🎓 身份绑定成功\n学号：{student}\nQQ：{qq}\n"
+                f"平台账号：{account}（{nickname}）\n时间：{now()}"
+            )
+            notify = list(
+                dict.fromkeys(
+                    (settings.match_groups + settings.operator_groups)
+                    if settings
+                    else ()
+                )
+            )
+            if notify:
+                store.enqueue(f"bind:{student}:{qq}:{time.time_ns()}", text, notify)
+
+        flag = settings.flag if settings else ""
+        if not flag:
+            return f"绑定成功，学号 {student}，但未配置 FLAG"
+        if await self._send_flag(qq, flag):
+            return f"绑定成功，学号 {student}，flag 已私聊发送"
+        return (
+            f"绑定成功，学号 {student}，私聊发送失败，请添加 bot 好友后再发一次 !!bind"
+        )
+
+    async def _send_flag(self, qq, flag):
+        if self.napcat is None:
+            return False
+        try:
+            await self.napcat.send_private_msg(qq, flag)
+        except NapcatError:
+            return False
+        return True
+
+    async def query(self, params, context):
+        settings, store = self.settings, self.store
+        if store is None:
+            return "查询功能未启用"
+        if settings is None or not settings.operator_groups:
+            return "未配置 OPERATOR_GROUP，无法查询"
+        if context.get("group_id") not in settings.operator_groups:
+            return "!!query 只能在主办方群使用"
+        keyword = params.strip()
+        if not keyword:
+            return "用法：!!query <学号 / QQ / 平台账号 / 昵称>"
+        rows = store.search_bindings(keyword, 10)
+        if not rows:
+            return f"未找到匹配「{keyword}」的绑定"
+        return "绑定查询：\n" + "\n".join(
+            f"学号：{student}｜QQ：{qq}｜平台：{account or '-'}（{nickname or '-'}）"
+            for student, qq, _pid, account, nickname, _at in rows
         )

@@ -26,22 +26,36 @@ class Settings:
     cache_ttl: float = 15
     state_file: Path = Path("data/notices.sqlite3")
     replay_history: bool = False
+    flag: str = ""
+    match_groups: tuple[int, ...] = ()
+    operator_groups: tuple[int, ...] = ()
 
     @classmethod
     def from_env(cls):
         load_dotenv()
+
+        def groups(name):
+            raw = os.getenv(name, "").strip()
+            if not raw:
+                return ()
+            items = json.loads(raw) if raw.startswith("[") else raw.split(",")
+            return tuple(
+                dict.fromkeys(int(str(i).strip()) for i in items if str(i).strip())
+            )
+
         url = os.getenv("PLATFORM_URL", "").rstrip("/")
         if urlsplit(url).scheme not in {"http", "https"} or not urlsplit(url).netloc:
             raise ValueError("PLATFORM_URL must be an http(s) URL")
         game = int(os.getenv("PLATFORM_LISTENING_GAME_ID", "0"))
-        raw = os.getenv("TARGET_GROUPS", "")
-        groups = json.loads(raw) if raw.strip().startswith("[") else raw.split(",")
-        groups = tuple(
-            dict.fromkeys(int(str(g).strip()) for g in groups if str(g).strip())
+        match_groups = groups("MATCH_GROUP")
+        operator_groups = groups("OPERATOR_GROUP")
+        target_groups = groups("TARGET_GROUPS") or tuple(
+            dict.fromkeys(match_groups + operator_groups)
         )
-        if game <= 0 or not groups or any(g <= 0 for g in groups):
+        if game <= 0 or not target_groups or any(g <= 0 for g in target_groups):
             raise ValueError(
-                "Set positive PLATFORM_LISTENING_GAME_ID and TARGET_GROUPS"
+                "Set positive PLATFORM_LISTENING_GAME_ID and TARGET_GROUPS "
+                "(or MATCH_GROUP / OPERATOR_GROUP)"
             )
         username, password = (
             os.getenv("PLATFORM_USERNAME", ""),
@@ -67,18 +81,22 @@ class Settings:
             )
         api_path = os.getenv("PLATFORM_API_PATH", "/api").strip("/")
         return cls(
-            url,
-            game,
-            groups,
-            username,
-            password,
-            token,
-            "/" + api_path if api_path else "",
-            os.getenv("HOST", "127.0.0.1"),
-            port,
-            os.getenv("NAPCAT_TOKEN", ""),
-            interval,
-            ttl,
-            Path(os.getenv("STATE_FILE", "data/notices.sqlite3")),
-            os.getenv("REPLAY_HISTORY", "false").lower() in {"1", "true", "yes"},
+            platform_url=url,
+            game_id=game,
+            target_groups=target_groups,
+            username=username,
+            password=password,
+            token=token,
+            api_path="/" + api_path if api_path else "",
+            host=os.getenv("HOST", "127.0.0.1"),
+            port=port,
+            napcat_token=os.getenv("NAPCAT_TOKEN", ""),
+            poll_interval=interval,
+            cache_ttl=ttl,
+            state_file=Path(os.getenv("STATE_FILE", "data/notices.sqlite3")),
+            replay_history=os.getenv("REPLAY_HISTORY", "false").lower()
+            in {"1", "true", "yes"},
+            flag=os.getenv("FLAG", ""),
+            match_groups=match_groups,
+            operator_groups=operator_groups,
         )
