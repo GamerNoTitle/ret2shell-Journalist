@@ -189,28 +189,33 @@ class CommandHandlers:
         if by_qq and by_qq[0] != student:
             return "该 QQ 已绑定其他学号"
 
-        if not bound:
-            store.save_binding(
-                student, qq, platform_id, account, nickname, int(time.time())
-            )
-            text = (
-                f"🎓 身份绑定成功\n学号：{student}\nQQ：{qq}\n"
-                f"平台账号：{account}（{nickname}）\n时间：{now()}"
-            )
-            notify = list(
-                dict.fromkeys(
-                    (settings.match_groups + settings.operator_groups)
-                    if settings
-                    else ()
-                )
-            )
-            if notify:
-                store.enqueue(f"bind:{student}:{qq}:{time.time_ns()}", text, notify)
-
         flag = settings.flag if settings else ""
-        if not flag:
+        reward = encode_flag(flag, settings.leet_key, platform_id) if flag else ""
+
+        if bound:
+            # Same student, QQ and platform account already recorded: resend the reward.
+            if not reward:
+                return "你已经完成了绑定，但未配置 FLAG"
+            return f"你已经完成了绑定，这是你的奖品：{reward}"
+
+        store.save_binding(
+            student, qq, platform_id, account, nickname, int(time.time())
+        )
+        text = (
+            f"🎓 身份绑定成功\n学号：{student}\nQQ：{qq}\n"
+            f"平台账号：{account}（{nickname}）\n时间：{now()}"
+        )
+        notify = list(
+            dict.fromkeys(
+                (settings.match_groups + settings.operator_groups) if settings else ()
+            )
+        )
+        if notify:
+            store.enqueue(f"bind:{student}:{qq}:{time.time_ns()}", text, notify)
+
+        if not reward:
             return "绑定成功，但未配置 FLAG"
-        return f"绑定成功，请查收你的奖品：{encode_flag(flag, settings.leet_key, platform_id)}"
+        return f"绑定成功，请查收你的奖品：{reward}"
 
     async def query(self, params, context):
         settings, store = self.settings, self.store
