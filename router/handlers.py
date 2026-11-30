@@ -9,18 +9,24 @@ from ret2shell.client import solve_counts
 from ret2shell.exception import PlatformError
 from utils.leet import encode_flag
 
-# Undergraduates: 31/32 + year 21-26 + six digits (1..20000); graduates:
-# 211 + year 21-26 + five digits, both ten digits long.
-UNDERGRAD_ID = re.compile(r"3[12]2[1-6][0-9]{6}")
-GRADUATE_ID = re.compile(r"2112[1-6][0-9]{5}")
+# Undergraduates: 31/32 + two-digit year + six digits (1..20000); graduates:
+# 211 + two-digit year + five digits, both ten digits long.
+UNDERGRAD_ID = re.compile(r"3[12]([0-9]{2})[0-9]{6}")
+GRADUATE_ID = re.compile(r"211([0-9]{2})[0-9]{5}")
 STUDENT_MAX = 20000
 
 
-def valid_student_id(value):
+def valid_student_id(value, min_year=21, max_year=26):
     """Undergraduate 3124004333 or graduate 2112400433; anything else is rejected."""
-    if UNDERGRAD_ID.fullmatch(value):
-        return 1 <= int(value[4:]) <= STUDENT_MAX
-    return bool(GRADUATE_ID.fullmatch(value))
+    match = UNDERGRAD_ID.fullmatch(value)
+    if match:
+        year = int(match.group(1))
+        return min_year <= year <= max_year and 1 <= int(value[4:]) <= STUDENT_MAX
+    match = GRADUATE_ID.fullmatch(value)
+    if match:
+        year = int(match.group(1))
+        return min_year <= year <= max_year
+    return False
 
 
 def stamp(seconds):
@@ -157,7 +163,12 @@ class CommandHandlers:
         if len(parts) != 2:
             return "用法：!!bind <身份识别码> <学号>"
         code, student = parts
-        if not valid_student_id(student):
+        years = (
+            (settings.student_min_year, settings.student_max_year)
+            if settings is not None
+            else (21, 26)
+        )
+        if not valid_student_id(student, *years):
             return "绑定失败，请检查学号格式或联系管理员"
         try:
             identity = await self.platform.resolve_identity(code)

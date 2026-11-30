@@ -28,6 +28,8 @@ class Settings:
     replay_history: bool = False
     flag: str = ""
     leet_key: str = ""
+    student_min_year: int = 21
+    student_max_year: int = 26
     match_groups: tuple[int, ...] = ()
     operator_groups: tuple[int, ...] = ()
 
@@ -80,6 +82,10 @@ class Settings:
             raise ValueError(
                 "POLL_INTERVAL >= 5, CACHE_TTL >= 0, PORT in 1..65535 required"
             )
+        student_min_year = int(os.getenv("STUDENT_MIN_YEAR", "21"))
+        student_max_year = int(os.getenv("STUDENT_MAX_YEAR", "26"))
+        if not 0 <= student_min_year <= student_max_year <= 99:
+            raise ValueError("STUDENT_MIN_YEAR <= STUDENT_MAX_YEAR in 0..99 required")
         api_path = os.getenv("PLATFORM_API_PATH", "/api").strip("/")
         return cls(
             platform_url=url,
@@ -99,6 +105,8 @@ class Settings:
             in {"1", "true", "yes"},
             flag=os.getenv("FLAG", ""),
             leet_key=os.getenv("LEET_KEY", ""),
+            student_min_year=student_min_year,
+            student_max_year=student_max_year,
             match_groups=match_groups,
             operator_groups=operator_groups,
         )
