@@ -4,7 +4,7 @@ import re
 import time
 from datetime import datetime
 
-from context.constant import ABOUT_MSG, HELP_MSG, RANK_MAPPING
+from context.constant import ABOUT_MSG, RANK_MAPPING, help_message
 from ret2shell.client import solve_counts
 from ret2shell.exception import PlatformError
 from utils.leet import encode_flag
@@ -45,7 +45,10 @@ class CommandHandlers:
         self.settings = settings
 
     def help(self, params, context):
-        return HELP_MSG
+        operator = bool(
+            self.settings and context.get("group_id") in self.settings.operator_groups
+        )
+        return help_message(with_query=operator)
 
     def about(self, params, context):
         return ABOUT_MSG
