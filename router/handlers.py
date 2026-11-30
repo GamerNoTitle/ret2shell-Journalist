@@ -205,11 +205,8 @@ class CommandHandlers:
             f"🎓 身份绑定成功\n学号：{student}\nQQ：{qq}\n"
             f"平台账号：{account}（{nickname}）\n时间：{now()}"
         )
-        notify = list(
-            dict.fromkeys(
-                (settings.match_groups + settings.operator_groups) if settings else ()
-            )
-        )
+        # Only the organiser group is notified; the contestant group just gets the reply.
+        notify = list(dict.fromkeys(settings.operator_groups if settings else ()))
         if notify:
             store.enqueue(f"bind:{student}:{qq}:{time.time_ns()}", text, notify)
 
