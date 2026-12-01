@@ -161,7 +161,7 @@ class Reporter:
         nodes = [
             {
                 "type": "node",
-                "data": {"uin": "10001", "nickname": "战地记者", "content": chunk},
+                "data": {"uin": "10001", "nickname": "锤子", "content": chunk},
             }
             for chunk in split_message(text)
         ]
