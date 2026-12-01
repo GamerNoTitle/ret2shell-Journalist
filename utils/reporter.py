@@ -48,7 +48,7 @@ def hammer_events(sessions):
         )
         text = (
             f"🔨 锤子反馈 · 队伍 {session.get('team_name')} / 题目 {session.get('challenge_name')}\n"
-            f"{message[:1000]}\n时间：{timestamp(session.get('last_active_at'))}"
+            f"{message}\n时间：{timestamp(session.get('last_active_at'))}"
         )
         result.append((session.get("last_active_at") or 0, key, text))
     return [(key, text) for _, key, text in sorted(result)]
@@ -113,7 +113,7 @@ class Reporter:
         )
         for key, group, text in self.store.pending(groups):
             try:
-                await self.napcat.send_group_msg(group, text[:3500])
+                await self.napcat.send_group_msg(group, text)
             except NapcatError:
                 logging.warning("NapCat delivery not acknowledged; retained in outbox")
                 break

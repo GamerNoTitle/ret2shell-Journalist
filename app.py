@@ -91,7 +91,7 @@ def create_app(settings=None):
                         [
                             {"type": "reply", "data": {"id": str(data["message_id"])}},
                             {"type": "at", "data": {"qq": str(data["user_id"])}},
-                            {"type": "text", "data": {"text": " " + result[:3500]}},
+                            {"type": "text", "data": {"text": " " + result}},
                         ],
                     )
             except NapcatError:
