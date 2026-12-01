@@ -145,15 +145,11 @@ class Reporter:
         if len(text) <= FORWARD_THRESHOLD:
             await self.napcat.send_group_msg(group, text)
             return
-        info = await self.napcat.get_login_info()
+        # A fixed uin is enough: the node author is a label, not a real account.
         nodes = [
             {
                 "type": "node",
-                "data": {
-                    "uin": str(info.get("user_id", "")),
-                    "nickname": "战地记者",
-                    "content": chunk,
-                },
+                "data": {"uin": "10001", "nickname": "战地记者", "content": chunk},
             }
             for chunk in split_message(text)
         ]

@@ -137,13 +137,6 @@ class NapcatClient:
     ) -> dict[str, Any]:
         return await self._send("send_private_msg", {"user_id": user_id}, message)
 
-    async def get_login_info(self) -> dict[str, Any]:
-        ack = await self._send("get_login_info", {})
-        data = ack.get("data")
-        if not isinstance(data, dict):
-            raise NapcatError("get_login_info returned no data")
-        return data
-
     async def send_group_forward_msg(
         self, group_id: int | str, messages: list[dict[str, Any]]
     ) -> dict[str, Any]:
