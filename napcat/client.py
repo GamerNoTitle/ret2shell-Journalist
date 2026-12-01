@@ -72,21 +72,23 @@ class NapcatClient:
         return True
 
     async def _send(
-        self, action: str, params: dict[str, Any], message: list | str
+        self,
+        action: str,
+        params: dict[str, Any],
+        message: list | str | None = None,
     ) -> dict[str, Any]:
         """Send one OneBot action and return its successful ACK.
 
         Sends are serialized, but ACK waits are concurrent. The timeout starts
         after the send completes. Cancellation/timeout always removes the echo.
         """
-        if not isinstance(message, (list, str)):
+        if message is not None and not isinstance(message, (list, str)):
             raise TypeError("message must be a list of segments or a string")
         # Literal platform content must not be parsed as CQ actions/mentions.
-        payload_message = (
-            [{"type": "text", "data": {"text": message}}]
-            if isinstance(message, str)
-            else message
-        )
+        if isinstance(message, str):
+            payload_message = [{"type": "text", "data": {"text": message}}]
+        else:
+            payload_message = message
         echo = uuid4().hex
         future = asyncio.get_running_loop().create_future()
         try:
@@ -99,7 +101,14 @@ class NapcatClient:
                     await websocket.send_json(
                         {
                             "action": action,
-                            "params": {**params, "message": payload_message},
+                            "params": {
+                                **params,
+                                **(
+                                    {"message": payload_message}
+                                    if message is not None
+                                    else {}
+                                ),
+                            },
                             "echo": echo,
                         }
                     )
@@ -127,3 +136,18 @@ class NapcatClient:
         self, user_id: int | str, message: list | str
     ) -> dict[str, Any]:
         return await self._send("send_private_msg", {"user_id": user_id}, message)
+
+    async def get_login_info(self) -> dict[str, Any]:
+        ack = await self._send("get_login_info", {})
+        data = ack.get("data")
+        if not isinstance(data, dict):
+            raise NapcatError("get_login_info returned no data")
+        return data
+
+    async def send_group_forward_msg(
+        self, group_id: int | str, messages: list[dict[str, Any]]
+    ) -> dict[str, Any]:
+        """Send a merged-forward record; nodes are {"type":"node","data":{uin,nickname,content}}."""
+        return await self._send(
+            "send_group_forward_msg", {"group_id": group_id, "messages": messages}
+        )

@@ -54,6 +54,27 @@ def hammer_events(sessions):
     return [(key, text) for _, key, text in sorted(result)]
 
 
+FORWARD_THRESHOLD = 3000
+FORWARD_CHUNK = 2000
+
+
+def split_message(text, limit=FORWARD_CHUNK):
+    """Split on line boundaries so each forwarded node stays readable."""
+    chunks, current = [], ""
+    for line in text.splitlines(keepends=True):
+        while len(line) > limit:
+            chunks.append(line[:limit])
+            line = line[limit:]
+        if len(current) + len(line) > limit and current:
+            chunks.append(current)
+            current = line
+        else:
+            current += line
+    if current:
+        chunks.append(current)
+    return chunks or [text]
+
+
 class Reporter:
     def __init__(self, platform, napcat, store, settings):
         self.platform, self.napcat, self.store, self.settings = (
@@ -113,11 +134,30 @@ class Reporter:
         )
         for key, group, text in self.store.pending(groups):
             try:
-                await self.napcat.send_group_msg(group, text)
+                await self._deliver(group, text)
             except NapcatError:
                 logging.warning("NapCat delivery not acknowledged; retained in outbox")
                 break
             self.store.mark_sent(key, group)
+
+    async def _deliver(self, group, text):
+        """Long bodies go out as a merged forward record instead of one huge message."""
+        if len(text) <= FORWARD_THRESHOLD:
+            await self.napcat.send_group_msg(group, text)
+            return
+        info = await self.napcat.get_login_info()
+        nodes = [
+            {
+                "type": "node",
+                "data": {
+                    "uin": str(info.get("user_id", "")),
+                    "nickname": "战地记者",
+                    "content": chunk,
+                },
+            }
+            for chunk in split_message(text)
+        ]
+        await self.napcat.send_group_forward_msg(group, nodes)
 
     async def run(self):
         while True:
