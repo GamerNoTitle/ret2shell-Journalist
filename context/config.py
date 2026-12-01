@@ -30,6 +30,7 @@ class Settings:
     leet_key: str = ""
     student_min_year: int = 21
     student_max_year: int = 26
+    hammer_push_enabled: bool = False
     match_groups: tuple[int, ...] = ()
     operator_groups: tuple[int, ...] = ()
 
@@ -107,6 +108,8 @@ class Settings:
             leet_key=os.getenv("LEET_KEY", ""),
             student_min_year=student_min_year,
             student_max_year=student_max_year,
+            hammer_push_enabled=os.getenv("HAMMER_PUSH_ENABLED", "0").lower()
+            in {"1", "true", "yes"},
             match_groups=match_groups,
             operator_groups=operator_groups,
         )

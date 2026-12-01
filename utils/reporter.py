@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import logging
 import random
 from datetime import datetime
@@ -30,6 +31,26 @@ def blood_events(teams, challenges):
                     text,
                 )
             )
+    return [(key, text) for _, key, text in sorted(result)]
+
+
+def hammer_events(sessions):
+    """One event per session state; the key changes only when a new message arrives."""
+    result = []
+    for session in sessions:
+        message = (session.get("last_message") or "").strip()
+        if not message:
+            continue
+        digest = hashlib.sha1(message.encode("utf-8")).hexdigest()[:8]
+        key = (
+            f"hammer:{session.get('team_id')}:{session.get('challenge_id')}:"
+            f"{session.get('last_active_at')}:{digest}"
+        )
+        text = (
+            f"🔨 锤子反馈 · 队伍 {session.get('team_name')} / 题目 {session.get('challenge_name')}\n"
+            f"{message[:1000]}\n时间：{timestamp(session.get('last_active_at'))}"
+        )
+        result.append((session.get("last_active_at") or 0, key, text))
     return [(key, text) for _, key, text in sorted(result)]
 
 
@@ -66,12 +87,31 @@ class Reporter:
             self.settings.target_groups,
             self.settings.replay_history,
         )
+        # Hammer feedback is admin-only and pushes to the organiser groups once per state.
+        if self.settings.hammer_push_enabled and self.settings.operator_groups:
+            try:
+                sessions = await self.platform.fetch_hammer_sessions()
+                self.store.ingest(
+                    "hammer",
+                    hammer_events(sessions),
+                    self.settings.operator_groups,
+                    self.settings.replay_history,
+                )
+            except PlatformError as exc:
+                logging.warning("Hammer polling failed (%s)", exc)
         # ret2shell has no public durable hint feed; don't infer hints from updated_at.
 
     async def deliver(self):
         if not self.napcat.connected:
             return
-        for key, group, text in self.store.pending(self.settings.target_groups):
+        groups = tuple(
+            dict.fromkeys(
+                self.settings.target_groups
+                + self.settings.match_groups
+                + self.settings.operator_groups
+            )
+        )
+        for key, group, text in self.store.pending(groups):
             try:
                 await self.napcat.send_group_msg(group, text[:3500])
             except NapcatError:

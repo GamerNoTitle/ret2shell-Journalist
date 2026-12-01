@@ -46,6 +46,7 @@ uv run main.py
 | `FLAG` | 绑定成功后返回的 flag 模板，如 `flag{xxxxxxxx}` | — |
 | `LEET_KEY` | 与题目一致的 LEET 密钥；flag 正文按平台用户 ID 编码 | — |
 | `STUDENT_MIN_YEAR` / `STUDENT_MAX_YEAR` | 入学年份的最大最小值，使用两位数年份，本科与研究生共用 | `21` / `26` |
+| `HAMMER_PUSH_ENABLED` | `1` 时把选手的锤子反馈推送到 `OPERATOR_GROUP` | `0` |
 | `NAPCAT_TOKEN` | NapCat WebSocket 客户端 token，强烈建议设置 | 空（不校验） |
 | `HOST` / `PORT` | 监听地址/端口 | `127.0.0.1` / `8000` |
 | `POLL_INTERVAL` | 轮询间隔秒，最少5秒，失败最长退避约5分钟 | `30` |
@@ -107,6 +108,22 @@ QQ 号：555
 ```
 
 平台账号后的 `#000003` 是平台用户 ID，六位、大写十六进制、左侧补零。
+
+## 锤子反馈推送
+
+`HAMMER_PUSH_ENABLED=1` 时，bot 每轮读取 `GET /api/game/{id}/chat/admin`（比赛管理员专用），把**新增**的锤子反馈推到 `OPERATOR_GROUP`：
+
+```
+🔨 锤子反馈 · 队伍 Xuanna024 / 题目 pth_attack
+<选手最后一条反馈>
+时间：2026-12-01 14:45:00
+```
+
+- **只推一次**：事件键由 `team_id + challenge_id + last_active_at + 消息摘要` 组成，落库在 `events`/`deliveries` 表里；同一状态无论轮询多少次都不会重复推送，进程重启后也不会重发。
+- 首次启动只建立基线，不补发已有反馈；要补发历史可临时把 `REPLAY_HISTORY` 设为 true。
+- 只有 `OPERATOR_GROUP` 会收到；选手群看不到任何锤子内容。
+- 账号必须是该场比赛管理员的账号，否则该接口 403，bot 只记一条 warning，不影响公告/三血采集。
+- 推送内容取列表里的 `last_message`，不额外拉取完整会话，避免每个会话都发一次请求。
 
 ## Docker
 

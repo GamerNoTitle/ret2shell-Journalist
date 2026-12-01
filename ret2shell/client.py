@@ -145,6 +145,13 @@ class PlatformClient:
             raise PlatformError("队伍解题响应结构错误")
         return data
 
+    async def fetch_hammer_sessions(self):
+        """Admin-only list of hammer (feedback) sessions, newest activity per session."""
+        data = await self.get(f"game/{self.settings.game_id}/chat/admin")
+        if not isinstance(data, list) or not isinstance(data[0], list):
+            raise PlatformError("锤子列表响应结构错误")
+        return data[0]
+
     async def resolve_identity(self, code):
         """Trade a temporary identity code (hex, from the avatar menu) for the user."""
         try:
