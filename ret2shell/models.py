@@ -41,6 +41,12 @@ class Challenge(BaseModel):
             or "未分类"
         )
 
+    @property
+    def label(self):
+        """Name plus every tag, e.g. "Profile (Tag1/Tag2)"."""
+        tags = [t.name for t in self.tag]
+        return f"{self.name} ({'/'.join(tags)})" if tags else self.name
+
 
 class Notification(BaseModel):
     id: int

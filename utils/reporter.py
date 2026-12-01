@@ -34,8 +34,9 @@ def blood_events(teams, challenges):
     return [(key, text) for _, key, text in sorted(result)]
 
 
-def hammer_events(sessions):
+def hammer_events(sessions, challenges=None):
     """One event per session state; the key changes only when a new message arrives."""
+    by_id = {c.id: c for c in challenges or ()}
     result = []
     for session in sessions:
         message = (session.get("last_message") or "").strip()
@@ -46,8 +47,10 @@ def hammer_events(sessions):
             f"hammer:{session.get('team_id')}:{session.get('challenge_id')}:"
             f"{session.get('last_active_at')}:{digest}"
         )
+        challenge = by_id.get(session.get("challenge_id"))
+        title = challenge.label if challenge else session.get("challenge_name")
         text = (
-            f"🔨 锤子反馈 · 队伍 {session.get('team_name')} / 题目 {session.get('challenge_name')}\n"
+            f"🔨 锤子反馈 · 队伍 {session.get('team_name')} / 题目 {title}\n"
             f"时间：{timestamp(session.get('last_active_at'))}\n"
             f"{message}"
         )
@@ -60,19 +63,27 @@ FORWARD_CHUNK = 2000
 
 
 def split_message(text, limit=FORWARD_CHUNK):
-    """Split on line boundaries so each forwarded node stays readable."""
+    """Split in order, flushing the pending chunk before slicing an oversized line."""
     chunks, current = [], ""
-    for line in text.splitlines(keepends=True):
-        while len(line) > limit:
-            chunks.append(line[:limit])
-            line = line[limit:]
-        if len(current) + len(line) > limit and current:
+
+    def flush():
+        nonlocal current
+        if current:
             chunks.append(current)
+            current = ""
+
+    for line in text.splitlines(keepends=True):
+        if len(line) > limit:
+            flush()
+            while len(line) > limit:
+                chunks.append(line[:limit])
+                line = line[limit:]
             current = line
-        else:
-            current += line
-    if current:
-        chunks.append(current)
+            continue
+        if current and len(current) + len(line) > limit:
+            flush()
+        current += line
+    flush()
     return chunks or [text]
 
 
@@ -115,7 +126,7 @@ class Reporter:
                 sessions = await self.platform.fetch_hammer_sessions()
                 self.store.ingest(
                     "hammer",
-                    hammer_events(sessions),
+                    hammer_events(sessions, challenges),
                     self.settings.operator_groups,
                     self.settings.replay_history,
                 )
