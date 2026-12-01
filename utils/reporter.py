@@ -48,7 +48,8 @@ def hammer_events(sessions):
         )
         text = (
             f"🔨 锤子反馈 · 队伍 {session.get('team_name')} / 题目 {session.get('challenge_name')}\n"
-            f"{message}\n时间：{timestamp(session.get('last_active_at'))}"
+            f"时间：{timestamp(session.get('last_active_at'))}\n"
+            f"{message}"
         )
         result.append((session.get("last_active_at") or 0, key, text))
     return [(key, text) for _, key, text in sorted(result)]
