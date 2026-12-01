@@ -52,7 +52,8 @@ class NoticeStorage:
                     "INSERT OR IGNORE INTO events VALUES (?,?,?)",
                     (self.scope, key, text),
                 )
-                if cursor.rowcount and (not initial or replay):
+                # Empty text marks a state we have seen but must never deliver.
+                if cursor.rowcount and text and (not initial or replay):
                     self.db.executemany(
                         "INSERT OR IGNORE INTO deliveries(scope,key,group_id) VALUES (?,?,?)",
                         [(self.scope, key, group) for group in groups],
@@ -116,6 +117,14 @@ class NoticeStorage:
             ORDER BY bound_at DESC LIMIT ?""",
             (like, like, like, like, limit),
         ).fetchall()
+
+    def has_event(self, key):
+        return (
+            self.db.execute(
+                "SELECT 1 FROM events WHERE scope=? AND key=?", (self.scope, key)
+            ).fetchone()
+            is not None
+        )
 
     def enqueue(self, key, text, groups):
         """Record an always-new notification and its per-group deliveries."""

@@ -34,30 +34,6 @@ def blood_events(teams, challenges):
     return [(key, text) for _, key, text in sorted(result)]
 
 
-def hammer_events(sessions, challenges=None):
-    """One event per session state; the key changes only when a new message arrives."""
-    by_id = {c.id: c for c in challenges or ()}
-    result = []
-    for session in sessions:
-        message = (session.get("last_message") or "").strip()
-        if not message:
-            continue
-        digest = hashlib.sha1(message.encode("utf-8")).hexdigest()[:8]
-        key = (
-            f"hammer:{session.get('team_id')}:{session.get('challenge_id')}:"
-            f"{session.get('last_active_at')}:{digest}"
-        )
-        challenge = by_id.get(session.get("challenge_id"))
-        title = challenge.label if challenge else session.get("challenge_name")
-        text = (
-            f"🔨 锤子反馈 · 队伍 {session.get('team_name')} / 题目 {title}\n"
-            f"时间：{timestamp(session.get('last_active_at'))}\n"
-            f"{message}"
-        )
-        result.append((session.get("last_active_at") or 0, key, text))
-    return [(key, text) for _, key, text in sorted(result)]
-
-
 FORWARD_THRESHOLD = 3000
 FORWARD_CHUNK = 2000
 
@@ -85,6 +61,39 @@ def split_message(text, limit=FORWARD_CHUNK):
         current += line
     flush()
     return chunks or [text]
+
+
+def hammer_key(session):
+    """Stable per-session state key; changes when the last message or time changes."""
+    message = (session.get("last_message") or "").strip()
+    digest = hashlib.sha1(message.encode("utf-8")).hexdigest()[:8]
+    return (
+        f"hammer:{session.get('team_id')}:{session.get('challenge_id')}:"
+        f"{session.get('last_active_at')}:{digest}"
+    )
+
+
+def hammer_text(session, content, challenges=None):
+    by_id = {c.id: c for c in challenges or ()}
+    challenge = by_id.get(session.get("challenge_id"))
+    title = challenge.label if challenge else session.get("challenge_name")
+    return (
+        f"🔨 锤子反馈 · 队伍 {session.get('team_name')} / 题目 {title}\n"
+        f"时间：{timestamp(session.get('last_active_at'))}\n"
+        f"{content}"
+    )
+
+
+def hammer_events(sessions, challenges=None):
+    """One event per session state, using the list's last_message."""
+    return [
+        (
+            hammer_key(session),
+            hammer_text(session, session.get("last_message") or "", challenges),
+        )
+        for session in sessions
+        if (session.get("last_message") or "").strip()
+    ]
 
 
 class Reporter:
@@ -120,19 +129,44 @@ class Reporter:
             self.settings.target_groups,
             self.settings.replay_history,
         )
-        # Hammer feedback is admin-only and pushes to the organiser groups once per state.
+        # Hammer feedback: only player messages are pushed, never admin replies.
         if self.settings.hammer_push_enabled and self.settings.operator_groups:
+            await self.collect_hammer(challenges)
+        # ret2shell has no public durable hint feed; don't infer hints from updated_at.
+
+    async def collect_hammer(self, challenges):
+        try:
+            sessions = await self.platform.fetch_hammer_sessions()
+        except PlatformError as exc:
+            logging.warning("Hammer polling failed (%s)", exc)
+            return
+        # The first pass only records a baseline; existing threads are not replayed.
+        baseline = self.store.get("initialized:hammer") is None
+        events = []
+        for session in sessions:
+            key = hammer_key(session)
+            if self.store.has_event(key):
+                continue
+            if baseline:
+                events.append((key, ""))
+                continue
             try:
-                sessions = await self.platform.fetch_hammer_sessions()
-                self.store.ingest(
-                    "hammer",
-                    hammer_events(sessions, challenges),
-                    self.settings.operator_groups,
-                    self.settings.replay_history,
+                detail = await self.platform.fetch_hammer_session(
+                    session.get("team_id"), session.get("challenge_id")
                 )
             except PlatformError as exc:
-                logging.warning("Hammer polling failed (%s)", exc)
-        # ret2shell has no public durable hint feed; don't infer hints from updated_at.
+                logging.warning("Hammer session fetch failed (%s)", exc)
+                continue
+            # The API returns newest first; pick by timestamp instead of position.
+            last = (
+                max(detail, key=lambda m: m.get("created_at") or 0) if detail else None
+            )
+            content = (last.get("content") or "").strip() if last else ""
+            if not last or last.get("is_admin") or not content:
+                events.append((key, ""))  # admin reply or empty: remember, never push
+                continue
+            events.append((key, hammer_text(session, content, challenges)))
+        self.store.ingest("hammer", events, self.settings.operator_groups)
 
     async def deliver(self):
         if not self.napcat.connected:
@@ -145,6 +179,9 @@ class Reporter:
             )
         )
         for key, group, text in self.store.pending(groups):
+            if not text.strip():
+                self.store.mark_sent(key, group)
+                continue
             try:
                 await self._deliver(group, text)
             except NapcatError:

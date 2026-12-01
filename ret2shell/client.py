@@ -145,6 +145,16 @@ class PlatformClient:
             raise PlatformError("队伍解题响应结构错误")
         return data
 
+    async def fetch_hammer_session(self, team_id, challenge_id):
+        """Full message list of one hammer session; each message carries is_admin."""
+        data = await self.get(
+            f"game/{self.settings.game_id}/chat/admin/session",
+            {"team_id": team_id, "challenge_id": challenge_id},
+        )
+        if not isinstance(data, list):
+            raise PlatformError("锤子会话响应结构错误")
+        return data
+
     async def fetch_hammer_sessions(self):
         """Admin-only list of hammer (feedback) sessions, newest activity per session."""
         data = await self.get(f"game/{self.settings.game_id}/chat/admin")
